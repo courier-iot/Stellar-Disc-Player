@@ -151,7 +151,7 @@ fun SwapReceiveScreen(
                     onShare = onSharePlaylist,
                 )
             } else when (s.phase) {
-                SwapPhase.CONNECTING, SwapPhase.CHECKING -> Busy(s.message ?: "Working…")
+                SwapPhase.CONNECTING, SwapPhase.CHECKING -> s.pairCode?.let { PairCodeWait(it, s.message ?: "") } ?: Busy(s.message ?: "Working…")
                 SwapPhase.ERROR -> ErrorState(s.message ?: "Something went wrong.") {
                     SwapReceiver.close()
                 }
@@ -308,6 +308,27 @@ private fun Busy(message: String) {
         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
         Text(message, color = TextLo, fontFamily = Mono, textAlign = TextAlign.Center)
+    }
+}
+
+/** Waiting for the other phone to tap Allow: the code to compare, big and clear. */
+@Composable
+private fun PairCodeWait(code: String, message: String) {
+    val primary = MaterialTheme.colorScheme.primary
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("PAIRING CODE", color = TextLo, fontFamily = Mono, letterSpacing = 4.sp, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(code, color = primary, fontFamily = Mono, fontWeight = FontWeight.Black, fontSize = 44.sp, letterSpacing = 4.sp)
+        Spacer(Modifier.height(16.dp))
+        Text(message, color = TextHi, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        CircularProgressIndicator(color = primary)
     }
 }
 

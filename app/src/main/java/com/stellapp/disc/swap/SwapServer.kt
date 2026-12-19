@@ -74,6 +74,26 @@ class SwapServer(
     /** A move gives the new phone time to choose (it also checks in every minute while you pick). */
     private val idleLimit = if (move != null) MOVE_IDLE_LIMIT_MS else IDLE_LIMIT_MS
     private val activeTransfers = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Phones you tapped Allow / Deny for (see [SwapPairing]). */
+    private val approved = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val denied = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private val _requests = MutableStateFlow<List<PairRequest>>(emptyList())
+    /** Phones that scanned the QR code and are waiting for Allow. */
+    val requests: StateFlow<List<PairRequest>> = _requests.asStateFlow()
+
+    fun approve(clientId: String) {
+        denied -= clientId
+        approved += clientId
+        _requests.update { list -> list.filterNot { it.clientId == clientId } }
+    }
+
+    fun deny(clientId: String) {
+        approved -= clientId
+        denied += clientId
+        _requests.update { list -> list.filterNot { it.clientId == clientId } }
+    }
+
     /** Wrong-code attempts per address; after [MAX_BAD_TRIES] that address is ignored. */
     private val badTries = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
@@ -203,6 +223,26 @@ class SwapServer(
                     return
                 }
                 lastActivity = System.currentTimeMillis()
+
+                // Pairing: the QR code alone isn't enough, you also tap Allow for each phone.
+                val clientId = params["c"]
+                if (!SwapPairing.validId(clientId)) {
+                    respond(out, 426, "text/plain", "Update Stellar Disc on the other phone".toByteArray())
+                    return
+                }
+                val cid = clientId!!
+                if (cid in denied) {
+                    respond(out, 403, "text/plain", "Not allowed".toByteArray())
+                    return
+                }
+                if (cid !in approved) {
+                    _requests.update { list ->
+                        if (list.any { it.clientId == cid } || list.size >= MAX_WAITING) list
+                        else list + PairRequest(cid, SwapPairing.code(key, cid), addr)
+                    }
+                    respond(out, 423, "text/plain", "Waiting for Allow on this phone".toByteArray())
+                    return
+                }
                 _peers.update { it + addr }
 
                 when {
@@ -306,6 +346,8 @@ class SwapServer(
         const val IDLE_LIMIT_MS = 10 * 60 * 1000L
         const val MOVE_IDLE_LIMIT_MS = 60 * 60 * 1000L
         const val MAX_BAD_TRIES = 5
+        /** Phones waiting for Allow at once (more are ignored until you answer). */
+        const val MAX_WAITING = 4
 
         /** Wi-Fi and hotspot addresses this phone can be reached on, best first. */
         fun localIps(): List<String> {

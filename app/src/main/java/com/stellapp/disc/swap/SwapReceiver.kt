@@ -59,8 +59,20 @@ object SwapReceiver {
         job?.cancel()
         _session.value = SwapSession(SwapSource.NEARBY, SwapPhase.CONNECTING, p.name, message = "Reaching the other phone…")
         job = scope.launch {
-            val conn = SwapClient.connect(app, p)
+            val conn = SwapClient.connect(app, p) { code ->
+                _session.update { cur ->
+                    if (cur == null || cur.phase != SwapPhase.CONNECTING) cur
+                    else cur.copy(
+                        pairCode = code,
+                        message = if (code != null) "Check that ${p.name} shows the same code, then tap Allow there." else "Connected. Loading the list…",
+                    )
+                }
+            }
             if (conn == null) {
+                SwapClient.lastRefusal?.let { why ->
+                    fail("Not connected: ${why.replaceFirstChar { it.uppercase() }}. Scan the QR code again to try once more.")
+                    return@launch
+                }
                 val vpn = SwapClient.vpnOn(app)
                 fail(
                     (if (vpn) "A VPN is on. Pause it, or allow local network access in its settings, then try again. Check the other phone too.\n\n" else "") +

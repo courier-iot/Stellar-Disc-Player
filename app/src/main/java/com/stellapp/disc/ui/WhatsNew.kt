@@ -3,6 +3,21 @@ package com.stellapp.disc.ui
 /** Shown once after each update. Keep the newest version first. */
 object WhatsNew {
     val notes: Map<String, String> = linkedMapOf(
+        "3.7.0" to """
+            ADDED
+            • Queue counter: during a random rotation the queue shows how many songs you've played and
+              how many are ahead, and Now Playing says ∞ ROTATION
+            • Swap pairing code: each phone that scans your QR code shows a 6-digit code. Your phone
+              shows the same code and asks you to Allow or Deny before anything is sent
+            • Network lockdown: lyrics and update checks may only reach lrclib.net, lyrics.ovh and
+              GitHub, plain-http traffic is off, and only your phone's built-in certificates are trusted
+
+            CHANGED
+            • Lyrics: the line being sung is lit up and sits a third of the way down, other lines fade
+              with distance, the card is darker so the backdrop doesn't fight the words, and the
+              buttons wrap instead of running off the edge
+            • Both phones need this version to Swap or move
+        """.trimIndent(),
         "3.6.1" to """
             CHANGED
             • The random rotation keeps rolling with shuffle on: shuffle now reshuffles the songs

@@ -1,6 +1,7 @@
 package com.stellapp.disc.swap
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -17,6 +18,19 @@ import java.net.SocketTimeoutException
 
 /** Talks to another phone's [SwapServer]. */
 object SwapClient {
+
+    /** This phone's pairing id for the app run (see [SwapPairing]). */
+    private val clientId: String = SwapPairing.newClientId()
+
+    /** The query every request carries: the QR code's token and this phone's pairing id. */
+    private fun auth(token: String) = "t=$token&c=$clientId"
+
+    /** How long to wait for someone to tap Allow on the other phone. */
+    private const val APPROVAL_WAIT_MS = 3 * 60 * 1000L
+
+    /** Set when the other phone answered no (Deny, no Allow in time, or too old). */
+    @Volatile var lastRefusal: String? = null
+        private set
 
     /** Why the last [connect] failed, in plain words. Null if it worked. */
     @Volatile var lastProblem: String? = null
@@ -71,18 +85,27 @@ object SwapClient {
         return true
     }
 
-    /** Tries each address in the QR code. Returns the working base URL and the track list. */
-    suspend fun connect(context: Context, p: Pairing): Pair<String, RemoteManifest>? = withContext(Dispatchers.IO) {
+    /**
+     * Tries each address in the QR code. Returns the working base URL and the track list.
+     * [onWaiting] gets the pairing code while the other phone waits for Allow, then null.
+     */
+    suspend fun connect(context: Context, p: Pairing, onWaiting: (String?) -> Unit = {}): Pair<String, RemoteManifest>? = withContext(Dispatchers.IO) {
         lastProblem = null
+        lastRefusal = null
         appContext = context.applicationContext
         val problems = mutableListOf<String>()
         for (ip in p.ips) {
             val base = "http://$ip:${p.port}"
             try {
-                val raw = getBytes(base, "/manifest?t=${p.token}")
                 val key = p.keyBytes()
+                val raw = awaitApproval(base, "/manifest?${auth(p.token)}", key ?: p.token.toByteArray(), onWaiting)
                 val text = if (key != null) String(SwapCrypto.open(key, raw), Charsets.UTF_8) else String(raw, Charsets.UTF_8)
                 return@withContext base to parseManifest(text)
+            } catch (e: Declined) {
+                // The other phone answered: no point waiting on its other addresses.
+                problems += "$ip: ${explain(e)}"
+                lastRefusal = e.message
+                break
             } catch (e: Exception) {
                 problems += "$ip: ${explain(e)}"
             }
@@ -95,6 +118,7 @@ object SwapClient {
         is SocketTimeoutException -> "no answer (different network, or the router keeps devices apart)"
         is NoRouteToHostException -> "not reachable from this network"
         is ConnectException -> "refused (their share screen may have closed)"
+        is Declined -> e.message ?: "the other phone said no"
         is javax.crypto.AEADBadTagException -> "the code didn't match (scan a fresh one)"
         else -> e.message ?: e.javaClass.simpleName
     }
@@ -130,7 +154,7 @@ object SwapClient {
         withContext(Dispatchers.IO) {
             val have = if (dest.exists()) dest.length() else 0L
             val (host, port) = hostPort(base)
-            LanHttp.get(host, port, "/file/${track.index}?t=$token", rangeFrom = have, bind = binder(host)).use { conn ->
+            LanHttp.get(host, port, "/file/${track.index}?${auth(token)}", rangeFrom = have, bind = binder(host)).use { conn ->
                 val code = conn.code
                 if (code != 200 && code != 206) throw IOException("The other phone said $code")
                 val resuming = code == 206 && have > 0
@@ -165,14 +189,14 @@ object SwapClient {
     suspend fun ping(base: String, token: String) = withContext(Dispatchers.IO) {
         try {
             val (host, port) = hostPort(base)
-            LanHttp.get(host, port, "/ping?t=$token", connectTimeoutMs = 4_000, readTimeoutMs = 8_000, bind = binder(host)).use { }
+            LanHttp.get(host, port, "/ping?${auth(token)}", connectTimeoutMs = 4_000, readTimeoutMs = 8_000, bind = binder(host)).use { }
         } catch (_: Exception) {
         }
     }
 
     /** The old phone's backup file (move to a new phone), decrypted. */
     suspend fun fetchBackup(base: String, token: String, key: ByteArray?): String = withContext(Dispatchers.IO) {
-        val raw = getBytes(base, "/backup?t=$token")
+        val raw = getBytes(base, "/backup?${auth(token)}")
         if (key != null) String(SwapCrypto.open(key, raw), Charsets.UTF_8) else String(raw, Charsets.UTF_8)
     }
 
@@ -186,6 +210,46 @@ object SwapClient {
         val host = hp.substringBeforeLast(":")
         val port = hp.substringAfterLast(":").toIntOrNull() ?: throw IOException("Bad address: $base")
         return host to port
+    }
+
+    /** A refusal that shouldn't be retried on the next address. */
+    private class Declined(message: String) : IOException(message)
+
+    /**
+     * Asks for [pathAndQuery]; while the other phone answers "waiting for Allow" (423), shows the
+     * pairing code through [onWaiting] and asks again every second and a half.
+     */
+    private suspend fun awaitApproval(base: String, pathAndQuery: String, codeKey: ByteArray, onWaiting: (String?) -> Unit): ByteArray {
+        val (host, port) = hostPort(base)
+        val deadline = System.currentTimeMillis() + APPROVAL_WAIT_MS
+        var shown = false
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val body: ByteArray? = LanHttp.get(host, port, pathAndQuery, connectTimeoutMs = 4_000, readTimeoutMs = 60_000, bind = binder(host)).use { r ->
+                when (r.code) {
+                    200 -> r.body.readBytes()
+                    423 -> {
+                        if (!shown) {
+                            shown = true
+                            onWaiting(SwapPairing.code(codeKey, clientId))
+                        }
+                        null
+                    }
+                    403 -> throw Declined(if (shown) "the other phone tapped Deny" else "the code didn't match (scan a fresh one)")
+                    426 -> throw Declined("the other phone needs a newer Stellar Disc")
+                    else -> throw IOException("the other phone said ${r.code}")
+                }
+            }
+            if (body != null) {
+                if (shown) onWaiting(null)
+                return body
+            }
+            if (System.currentTimeMillis() > deadline) {
+                onWaiting(null)
+                throw Declined("nobody tapped Allow on the other phone")
+            }
+            delay(1_500)
+        }
     }
 
     private fun getBytes(base: String, pathAndQuery: String): ByteArray {

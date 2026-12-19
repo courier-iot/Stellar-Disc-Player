@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Locked down in v3.7.0:
+  * No plain-http traffic anywhere. Swap and moves are unaffected: they use their own
+    encrypted connection over raw sockets on your local network.
+  * Only the phone's built-in certificate authorities are trusted, never ones a user or
+    another app installed, so nobody can quietly read the app's HTTPS traffic.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

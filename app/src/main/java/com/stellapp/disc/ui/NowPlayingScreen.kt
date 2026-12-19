@@ -238,7 +238,13 @@ fun NowPlayingScreen(
                     )
                     val pos = s.queue.indexOfFirst { it.index == s.currentIndex } + 1
                     if (s.queue.isNotEmpty()) {
-                        Text("TRACK $pos / ${s.queue.size}", color = TextLo, fontFamily = Mono, fontSize = 10.sp, letterSpacing = 2.sp)
+                        Text(
+                            if (s.rotating) "∞ ROTATION · $pos / ${s.queue.size}" else "TRACK $pos / ${s.queue.size}",
+                            color = TextLo,
+                            fontFamily = Mono,
+                            fontSize = 10.sp,
+                            letterSpacing = 2.sp,
+                        )
                     }
                 }
                 if (song != null && !song.isStream) {
@@ -612,13 +618,14 @@ private fun QueueSheet(vm: PlayerViewModel, s: PlayerState, onDismiss: () -> Uni
     val primary = MaterialTheme.colorScheme.primary
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = PanelSolid, contentColor = TextHi) {
         Text(
-            "QUEUE // ${s.queue.size} TRACKS",
+            if (s.rotating) "QUEUE // ∞ RANDOM ROTATION" else "QUEUE // ${s.queue.size} TRACKS",
             color = primary,
             fontFamily = Mono,
             fontWeight = FontWeight.Bold,
             letterSpacing = 3.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
+        if (s.rotating) RotationMeter(s)
         Text(
             if (s.shuffle) "Turn shuffle off to reorder." else "Use the arrows to reorder, ✕ to remove.",
             color = TextLo,
@@ -910,5 +917,38 @@ private fun EdgeVolume(modifier: Modifier) {
                     .background(Brush.verticalGradient(accentGradient())),
             )
         }
+    }
+}
+
+/** Played / ahead counter for the random rotation, with a bar split at the song that's playing. */
+@Composable
+private fun RotationMeter(s: PlayerState) {
+    val primary = MaterialTheme.colorScheme.primary
+    val pos = s.queue.indexOfFirst { it.index == s.currentIndex }.coerceAtLeast(0)
+    val played = pos
+    val ahead = (s.queue.size - pos - 1).coerceAtLeast(0)
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("$played PLAYED", color = TextLo, fontFamily = Mono, fontSize = 11.sp, letterSpacing = 2.sp)
+            Text("$ahead AHEAD", color = primary, fontFamily = Mono, fontSize = 11.sp, letterSpacing = 2.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+        ) {
+            val total = (played + ahead + 1).toFloat()
+            if (played > 0) Box(Modifier.weight(played / total).fillMaxHeight().background(TextLo.copy(alpha = 0.35f)))
+            Box(Modifier.weight(1f / total).fillMaxHeight().background(primary))
+            if (ahead > 0) Box(Modifier.weight(ahead / total).fillMaxHeight().background(primary.copy(alpha = 0.35f)))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Keeps the last ${com.stellapp.disc.playback.RotationPlan.KEEP_BEHIND} played. Each new song drops the oldest and deals a fresh one onto the end.",
+            color = TextLo,
+            fontSize = 11.sp,
+        )
     }
 }

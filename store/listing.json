@@ -1,0 +1,45 @@
+{
+  "id": "com.stellapp.disc",
+  "name": "Stellar Disc",
+  "repo": "courier-iot/Stellar-Disc-Player",
+  "developer": "The Courier",
+  "category": "Music & Audio",
+  "tagline": "A music player from deep space.",
+  "short_description": "Your music and videos in a neon cockpit: mixes that learn you, one-tap downloads, phone-to-phone sharing. No ads, no account, no Google.",
+  "description": "Stellar Disc plays the music and videos on your phone, learns what you like and builds mixes around it. Pick any song and it keeps going with an endless random rotation that cycles your whole library. It can also download from more than 1,000 sites, share playlists between phones over Wi-Fi, and move your whole library to a new phone.\n\nTwo looks: Cyber, with animated space scenes, real NASA and Hubble imagery or your own photo; and Ink & Screentone, a manga page in red, blue or black ink.\n\nNo account, no ads, no tracking and no Google services.",
+  "features": [
+    { "icon": "🎧", "title": "Made for your library", "text": "Songs, albums, artists, folders and playlists, with an A–Z rail and search across everything." },
+    { "icon": "🧠", "title": "Mixes that learn you", "text": "Top picks and mixes shaped by what you play, skip and finish." },
+    { "icon": "∞", "title": "Endless rotation", "text": "Tap any song and a 150-song random rotation keeps rolling through your whole library." },
+    { "icon": "🎤", "title": "Synced lyrics", "text": "From your files, .lrc files or lrclib.net. Tap a line to jump there." },
+    { "icon": "⬇️", "title": "Uplink downloads", "text": "Share a link, pick Music or Video, done. Powered by yt-dlp." },
+    { "icon": "📡", "title": "Swap and move", "text": "Encrypted phone-to-phone sharing on your Wi-Fi, with a pairing code you approve." },
+    { "icon": "🎛️", "title": "FX rack", "text": "Equalizer, bass, surround, reverb, balance, pitch, speed and volume levelling." },
+    { "icon": "🖼️", "title": "Two looks", "text": "Cyber space scenes or the Ink & Screentone manga theme." }
+  ],
+  "privacy": "No analytics, no ads, no account, no Google services. Lyrics and update checks talk only to lrclib.net, lyrics.ovh and GitHub, over HTTPS. Phone-to-phone transfers are end-to-end encrypted and need your OK.",
+  "permissions": [
+    { "name": "Music and video", "why": "To find and play your files." },
+    { "name": "Notifications", "why": "Playback controls and download progress." },
+    { "name": "Internet", "why": "Downloads, streams, lyrics and the update check." },
+    { "name": "Microphone", "why": "Android requires it for the visualizer to read what's playing. Nothing is recorded." }
+  ],
+  "requirements": {
+    "android": "8.0+",
+    "abi": "arm64-v8a"
+  },
+  "icon": "store/icon.png",
+  "screenshots": [
+    "store/screenshots/01-now-playing.png"
+  ],
+  "accent": "#00F0FF",
+  "accent2": "#FF2BD6",
+  "license": "GPL-3.0-only",
+  "links": {
+    "source": "https://github.com/courier-iot/Stellar-Disc-Player",
+    "releases": "https://github.com/courier-iot/Stellar-Disc-Player/releases",
+    "changelog": "https://github.com/courier-iot/Stellar-Disc-Player/blob/main/CHANGELOG.md",
+    "privacy": "https://github.com/courier-iot/Stellar-Disc-Player/blob/main/docs/PRIVACY.md",
+    "issues": "https://github.com/courier-iot/Stellar-Disc-Player/issues"
+  }
+}

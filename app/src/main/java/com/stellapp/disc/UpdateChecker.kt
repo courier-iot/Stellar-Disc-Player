@@ -4,8 +4,6 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class UpdateInfo(val version: String, val downloadUrl: String, val pageUrl: String)
 
@@ -29,15 +27,14 @@ object UpdateChecker {
         prefs.edit().putLong(KEY_LAST, now).apply()
 
         val conn = try {
-            URL("https://api.github.com/repos/${AppInfo.REPO}/releases/latest").openConnection() as HttpURLConnection
+            com.stellapp.disc.net.NetGuard.open("https://api.github.com/repos/${AppInfo.REPO}/releases/latest") {
+                it.setRequestProperty("Accept", "application/vnd.github+json")
+                it.setRequestProperty("User-Agent", AppInfo.USER_AGENT)
+            }
         } catch (e: Exception) {
             return@withContext UpdateResult.Failed("Couldn't reach GitHub")
         }
         try {
-            conn.connectTimeout = 6_000
-            conn.readTimeout = 10_000
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
-            conn.setRequestProperty("User-Agent", AppInfo.USER_AGENT)
             if (conn.responseCode == 404) return@withContext UpdateResult.Failed("No releases published yet")
             if (conn.responseCode != 200) return@withContext UpdateResult.Failed("GitHub said ${conn.responseCode}")
             val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })

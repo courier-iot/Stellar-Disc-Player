@@ -184,6 +184,8 @@ data class SwapSession(
     val groups: List<RemoteGroup> = emptyList(),
     /** Also bring playlists, favourites, play counts and settings (the backup file). */
     val includeBackup: Boolean = true,
+    /** While connecting: the code to compare with the other phone before it taps Allow. */
+    val pairCode: String? = null,
 ) {
     /** Bytes of everything ticked that isn't already on this phone. */
     val selectedBytes: Long get() = items.sumOf { if (it.selected && it.match != MatchKind.HAVE) it.track.size.coerceAtLeast(0L) else 0L }

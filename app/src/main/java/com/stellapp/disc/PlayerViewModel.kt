@@ -85,6 +85,8 @@ data class PlayerState(
     val videoHeight: Int = 0,
     val hasSubtitles: Boolean = false,
     val subtitlesOn: Boolean = true,
+    /** A random rotation is running (the queue refills itself as you listen). */
+    val rotating: Boolean = false,
 )
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
@@ -958,6 +960,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             videoHeight = size.height,
             hasSubtitles = c.currentTracks.containsType(C.TRACK_TYPE_TEXT),
             subtitlesOn = C.TRACK_TYPE_TEXT !in c.trackSelectionParameters.disabledTrackTypes,
+            rotating = Rotation.active,
         )
     }
 

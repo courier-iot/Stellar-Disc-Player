@@ -9,8 +9,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.DataInputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.Charset
 
@@ -220,11 +218,12 @@ object LrcLib {
             ?: o.optString("plainLyrics").takeIf { it.isNotBlank() && it != "null" }
 
     internal fun get(url: String): String? {
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = try {
+            com.stellapp.disc.net.NetGuard.open(url) { it.setRequestProperty("User-Agent", AppInfo.USER_AGENT) }
+        } catch (e: Exception) {
+            return null
+        }
         return try {
-            conn.connectTimeout = 6_000
-            conn.readTimeout = 10_000
-            conn.setRequestProperty("User-Agent", AppInfo.USER_AGENT)
             if (conn.responseCode != 200) null else conn.inputStream.bufferedReader().use { it.readText() }
         } catch (e: Exception) {
             null

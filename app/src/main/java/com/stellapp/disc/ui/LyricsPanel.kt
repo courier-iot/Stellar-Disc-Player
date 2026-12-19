@@ -2,7 +2,15 @@ package com.stellapp.disc.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -70,7 +77,8 @@ fun LyricsPanel(vm: PlayerViewModel, song: Song, positionMs: Long, modifier: Mod
         value = vm.loadLyrics(song, allowOnline = auto)?.let { LyricsLoad.Ready(it) } ?: LyricsLoad.None
     }
 
-    Column(modifier.neonPanel(primary.copy(alpha = 0.5f), glow = 0.dp)) {
+    // A near-solid card so the backdrop (moon, city, photo) doesn't fight the words.
+    Column(modifier.neonPanel(primary.copy(alpha = 0.5f), glow = 0.dp, fill = PanelSolid.copy(alpha = 0.9f))) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val l = load) {
                 LyricsLoad.Loading -> CircularProgressIndicator(color = primary, modifier = Modifier.align(Alignment.Center))
@@ -98,21 +106,28 @@ fun LyricsPanel(vm: PlayerViewModel, song: Song, positionMs: Long, modifier: Mod
                 }
             }
         }
-        Row(
+        (load as? LyricsLoad.Ready)?.let {
+            Text(
+                "from ${it.lyrics.source}",
+                color = TextLo,
+                fontFamily = Mono,
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
+        // Wraps onto a second line instead of running off the edge of the card.
+        FlowRow(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            (load as? LyricsLoad.Ready)?.let {
-                Text("from ${it.lyrics.source}", color = TextLo, fontFamily = Mono, fontSize = 10.sp)
-            }
             NeonChip("FIND ONLINE", false) { vm.findLyricsOnline(song) }
             NeonChip("⌕ SEARCH", false) { searching = true }
             NeonChip("PASTE", false) { pasting = true }
-            NeonChip("IMPORT .LRC", false) { importer.launch(arrayOf("*/*")) }
+            NeonChip("IMPORT", false) { importer.launch(arrayOf("*/*")) }
             if (load is LyricsLoad.Ready) NeonChip("REMOVE", false) { vm.removeLyrics(song) }
         }
     }
@@ -142,7 +157,9 @@ private fun SyncedLyrics(lines: List<com.stellapp.disc.lyrics.LyricLine>, positi
     val current = lines.indexOfLast { it.timeMs <= positionMs + 300 }.coerceAtLeast(0)
     val listState = rememberLazyListState()
     LaunchedEffect(current) {
-        listState.animateScrollToItem((current - 2).coerceAtLeast(0))
+        // Keep the line being sung about a third of the way down the card.
+        val third = listState.layoutInfo.viewportSize.height / 3
+        listState.animateScrollToItem(current, scrollOffset = -third)
     }
     LazyColumn(
         state = listState,
@@ -151,20 +168,33 @@ private fun SyncedLyrics(lines: List<com.stellapp.disc.lyrics.LyricLine>, positi
     ) {
         itemsIndexed(lines) { i, line ->
             val active = i == current
+            // Lines fade the further they are from the one being sung.
+            val distance = kotlin.math.abs(i - current)
+            val fade = (1f - distance * 0.18f).coerceIn(0.35f, 1f)
+            val color by animateColorAsState(
+                when {
+                    active -> primary
+                    i < current -> TextLo.copy(alpha = 0.6f * fade)
+                    else -> TextHi.copy(alpha = 0.85f * fade)
+                },
+                tween(300),
+                label = "lyricColor",
+            )
+            val size by animateFloatAsState(if (active) 21f else 16f, tween(300), label = "lyricSize")
             Text(
                 line.text.ifBlank { "♪" },
-                color = when {
-                    active -> primary
-                    i < current -> TextLo.copy(alpha = 0.6f)
-                    else -> TextHi.copy(alpha = 0.8f)
-                },
-                fontSize = if (active) 20.sp else 16.sp,
+                color = color,
+                fontSize = size.sp,
+                lineHeight = (size * 1.3f).sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) primary.copy(alpha = 0.12f) else Color.Transparent)
                     .clickable { onSeek(line.timeMs) }
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 6.dp, horizontal = 8.dp),
             )
         }
     }

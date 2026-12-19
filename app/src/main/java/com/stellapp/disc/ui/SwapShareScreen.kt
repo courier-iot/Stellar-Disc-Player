@@ -49,7 +49,11 @@ import com.stellapp.disc.PlayerViewModel
 import com.stellapp.disc.data.LinkStore
 import com.stellapp.disc.data.Song
 import com.stellapp.disc.swap.ShareText
+import com.stellapp.disc.swap.PairRequest
 import com.stellapp.disc.swap.SwapServer
+import com.stellapp.disc.ui.theme.PanelSolid
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.stellapp.disc.ui.theme.Mono
 import com.stellapp.disc.ui.theme.TextHi
 import com.stellapp.disc.ui.theme.TextLo
@@ -146,6 +150,11 @@ internal fun NearbyShare(name: String, tracks: List<Song>, move: com.stellapp.di
     val sent by server.sent.collectAsStateWithLifecycle()
     val peers by server.peers.collectAsStateWithLifecycle()
     val expired by server.expired.collectAsStateWithLifecycle()
+    val requests by server.requests.collectAsStateWithLifecycle()
+
+    requests.firstOrNull()?.let { req ->
+        PairRequestDialog(req, onAllow = { server.approve(req.clientId) }, onDeny = { server.deny(req.clientId) })
+    }
 
     LaunchedEffect(server) {
         code = server.start()
@@ -208,6 +217,13 @@ internal fun NearbyShare(name: String, tracks: List<Song>, move: com.stellapp.di
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(16.dp))
+            Text(
+                "Each phone that scans this shows a 6-digit code. You'll be asked to allow it here.",
+                color = TextLo,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(12.dp))
             Text(
                 when {
                     peers.isEmpty() -> "WAITING FOR A CONNECTION…"
@@ -299,5 +315,49 @@ private fun LinksShare(name: String, tracks: List<Song>) {
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** "A phone wants to connect": compare the code with the other phone, then Allow or Deny. */
+@Composable
+private fun PairRequestDialog(req: PairRequest, onAllow: () -> Unit, onDeny: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnClickOutside = false)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .neonPanel(primary, glow = 20.dp, fill = PanelSolid)
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("A PHONE WANTS TO CONNECT", style = neonTitleStyle(16), textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                req.code,
+                color = primary,
+                fontFamily = Mono,
+                fontWeight = FontWeight.Black,
+                fontSize = 40.sp,
+                letterSpacing = 4.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Only allow it if the other phone shows this same code.",
+                color = TextHi,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                "From ${req.address}",
+                color = TextLo,
+                fontFamily = Mono,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                NeonChip("DENY", false, onDeny)
+                NeonChip("ALLOW", true, onAllow)
+            }
+        }
     }
 }

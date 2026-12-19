@@ -2,6 +2,11 @@
 
 Every release of Stellar Disc, newest first. Download builds from [Releases](https://github.com/courier-iot/Stellar-Disc-Player/releases).
 
+### v3.7.0
+**Added:** a played / ahead counter with a split bar in the queue during a random rotation, and "∞ ROTATION" in Now Playing's header. Swap pairing codes: every phone that scans a share QR code gets a random id, both phones show the same 6-digit code (an HMAC of the id with the share key), and the sharing phone must tap Allow before anything is sent; Deny, or three minutes without an answer, refuses that phone. Network lockdown: `NetGuard` limits the app's own look-ups (lyrics, update check) to https on lrclib.net, api.lyrics.ovh and api.github.com, checking every redirect; a network security config turns plain-http traffic off app-wide and trusts only system certificates. A store listing (`store/listing.json`, icon, screenshot) for the Stellar app store, and `docs/PRIVACY.md`. Tests for pairing codes and the network guard.
+**Removed:** plain-http (cleartext) connections.
+**Changed:** the lyrics card is near-solid, synced lines animate, the current line gets a highlight band and sits a third of the way down, and the buttons wrap onto two lines. The README matches the rest of the Stellar suite. Swap and moves need v3.7.0 on both phones.
+
 ### v3.6.1
 **Added:** a safety net that refills a random rotation and keeps playing if it ever reaches the end of the queue.
 **Removed:** nothing
