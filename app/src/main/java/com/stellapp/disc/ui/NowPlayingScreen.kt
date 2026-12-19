@@ -450,7 +450,8 @@ fun NowPlayingScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                NeonChip(if (clearView) "◑ CLEAR VIEW" else "◐ CLEAR VIEW", clearView) { vm.setClearView(!clearView) }
+                // Clear view only affects the disc, so it steps aside while lyrics are open.
+                if (!showLyrics) NeonChip(if (clearView) "◑ CLEAR VIEW" else "◐ CLEAR VIEW", clearView) { vm.setClearView(!clearView) }
                 NeonChip("LYRICS", showLyrics) { showLyrics = !showLyrics }
                 NeonChip(sleepLabel, sleepAt != null || sleepEnd) { sheet = NpSheet.SLEEP }
                 NeonChip("${s.speed}×", s.speed != 1f) { sheet = NpSheet.SPEED }

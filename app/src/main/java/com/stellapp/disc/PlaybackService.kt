@@ -116,6 +116,7 @@ class PlaybackService : MediaSessionService() {
 
         AudioFx.attach(player.audioSessionId)
         PlaybackExtras.attach(player)
+        Rotation.attach(player)
 
         tId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: -1
         player.addListener(object : Player.Listener {
@@ -133,8 +134,13 @@ class PlaybackService : MediaSessionService() {
                 if (mediaItem != null) HubShare.send(this@PlaybackService, "play", tTitle, tArtist)
                 // Random rotation: trim songs well behind you and deal new ones onto the end.
                 if (Rotation.active && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
-                    scope.launch { Rotation.onTrackChanged(player) }
+                    scope.launch(Dispatchers.Main) { Rotation.onTrackChanged(player) }
                 }
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                // The rotation is already random: shuffle reshuffles what's ahead instead of pausing it.
+                if (shuffleModeEnabled && Rotation.active) scope.launch(Dispatchers.Main) { Rotation.onTrackChanged(player) }
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -153,6 +159,16 @@ class PlaybackService : MediaSessionService() {
 
             override fun onEvents(p: Player, events: Player.Events) {
                 if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && p.isPlaying) errorStreak = 0
+                // Safety net: if a rotation ever runs out of songs, refill it and carry on.
+                if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && p.playbackState == Player.STATE_ENDED && Rotation.active) {
+                    scope.launch(Dispatchers.Main) {
+                        Rotation.onTrackChanged(player)
+                        if (player.hasNextMediaItem()) {
+                            player.seekToNextMediaItem()
+                            player.play()
+                        }
+                    }
+                }
                 // Long tracks: pick up where you left off, and remember the spot when pausing.
                 if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && p.playbackState == Player.STATE_READY) {
                     val id = resumeCandidate
@@ -377,6 +393,7 @@ class PlaybackService : MediaSessionService() {
         session?.player?.let { QueueStore.savePosition(this, it) }
         scope.cancel()
         PlaybackExtras.detach()
+        Rotation.attach(null)
         AudioFx.release()
         session?.run {
             player.release()

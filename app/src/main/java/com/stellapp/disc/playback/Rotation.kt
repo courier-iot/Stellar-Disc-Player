@@ -10,6 +10,7 @@ import kotlin.random.Random
  * [KEEP_BEHIND] + 1, every new song drops the oldest one and adds a fresh one at the end, so it
  * keeps going forever without the queue ever growing.
  * Example: songs 1–150 queued; on song 51, #1 is removed and #151 is added.
+ * Shuffle never pauses this: it reshuffles the songs ahead instead (see [Rotation.absorbShuffle]).
  */
 object RotationPlan {
     const val SIZE = 150
@@ -86,11 +87,20 @@ object Rotation {
     /** After a restart: picks the rotation back up once the library is loaded again. */
     fun resumeIfSaved(context: Context, library: List<MediaItem>) {
         if (active || !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)) {
-            if (active) setPool(library)
+            if (active) {
+                setPool(library)
+                catchUp()
+            }
             return
         }
         setPool(library)
         active = true
+        catchUp()
+    }
+
+    /** Trims and refills right away, e.g. a queue that ran on with shuffle on before this fix. */
+    private fun catchUp() {
+        if (active) attached?.takeIf { it.mediaItemCount > 0 }?.let { onTrackChanged(it) }
     }
 
     /** True when a rotation was running before the app was closed. */
@@ -108,9 +118,41 @@ object Rotation {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, active).apply()
     }
 
-    /** Called by the playback service whenever the song changes. */
+    /** The service's player, so the rotation can catch up as soon as it's switched back on. */
+    private var attached: Player? = null
+    private var absorbing = false
+
+    fun attach(player: Player?) {
+        attached = player
+    }
+
+    /**
+     * The rotation is already random, so it doesn't use the player's shuffle mode (shuffle reorders
+     * play without moving songs in the list, which breaks the "50 behind" window). Turning shuffle
+     * on during a rotation switches it straight back off and reshuffles the songs still to come.
+     */
+    fun absorbShuffle(player: Player): Boolean {
+        if (!active || !player.shuffleModeEnabled || absorbing) return false
+        absorbing = true
+        try {
+            player.shuffleModeEnabled = false
+            val from = player.currentMediaItemIndex + 1
+            if (player.mediaItemCount - from > 1) {
+                val upcoming = (from until player.mediaItemCount).map { player.getMediaItemAt(it) }.shuffled()
+                player.removeMediaItems(from, player.mediaItemCount)
+                player.addMediaItems(upcoming)
+            }
+        } finally {
+            absorbing = false
+        }
+        return true
+    }
+
+    /** Called by the playback service whenever the song changes, shuffle is turned on, or the queue ends. */
     fun onTrackChanged(player: Player) {
-        if (!active || player.shuffleModeEnabled || pool.isEmpty()) return
+        if (!active) return
+        absorbShuffle(player)
+        if (pool.isEmpty()) return
         val drop = RotationPlan.dropCount(player.currentMediaItemIndex).coerceAtMost(player.mediaItemCount - 1)
         if (drop > 0) player.removeMediaItems(0, drop)
         val add = RotationPlan.addCount(player.mediaItemCount)

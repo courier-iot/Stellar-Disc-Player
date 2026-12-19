@@ -437,6 +437,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleShuffle() {
         val c = controller ?: return
+        if (Rotation.active && !c.shuffleModeEnabled) post("Already random. Reshuffled the songs coming up.")
         c.shuffleModeEnabled = !c.shuffleModeEnabled
     }
 

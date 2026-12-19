@@ -3,6 +3,14 @@ package com.stellapp.disc.ui
 /** Shown once after each update. Keep the newest version first. */
 object WhatsNew {
     val notes: Map<String, String> = linkedMapOf(
+        "3.6.1" to """
+            CHANGED
+            • The random rotation keeps rolling with shuffle on: shuffle now reshuffles the songs
+              coming up instead of pausing the rotation
+            • If a rotation ever reaches the end, it refills and keeps playing
+            • A rotation that already ran to the end catches up the next time you open the app
+            • Clear view hides while lyrics are open
+        """.trimIndent(),
         "3.6.0" to """
             ADDED
             • Videos count as music: Uplink videos join shuffle mixes, and any other video (or a whole

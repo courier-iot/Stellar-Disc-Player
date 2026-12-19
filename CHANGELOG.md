@@ -2,6 +2,11 @@
 
 Every release of Stellar Disc, newest first. Download builds from [Releases](https://github.com/courier-iot/Stellar-Disc-Player/releases).
 
+### v3.6.1
+**Added:** a safety net that refills a random rotation and keeps playing if it ever reaches the end of the queue.
+**Removed:** nothing
+**Changed:** turning shuffle on during a random rotation no longer pauses the rolling window (that's what let the queue run to 150/150); it switches straight back off and reshuffles the songs still to come. A rotation that already ran to the end trims and refills when the app next starts. The Clear view chip is hidden while lyrics are open, since it only affects the disc.
+
 ### v3.6.0
 **Added:** videos can count as music: Uplink videos always do, and any other video or whole folder can from its long-press menu, so they join shuffle mixes and the random rotation. Three new hero card picks (Hourly, Time-of-day, From a playlist: a random song, then the whole list shuffled) and a Hide the hero card switch. Charcoal paper for Ink & Screentone. A lyrics.ovh fallback when lrclib.net has nothing, and a manual lyrics search where you fix the title or artist and pick the match. The FX rack: surround, loudness, reverb, left/right balance, speed and pitch as side-by-side fold-down cards, plus your own saved sounds (every slider, speed and pitch).
 **Removed:** nothing
