@@ -32,7 +32,11 @@ data class Song(
     val genre: String = "",
     /** A video that plays like music (joins shuffle mixes). Set by the view model, see MusicVideos. */
     val asMusic: Boolean = false,
+    /** Set for a radio station (see radio/): its station id. */
+    val radioId: String? = null,
 ) {
+    val isRadio: Boolean get() = radioId != null
+
     /** Key for cover-art caching: per album for music, per file for videos. */
     val artKey: Long get() = if (isVideo) -1000L - id else albumId
 

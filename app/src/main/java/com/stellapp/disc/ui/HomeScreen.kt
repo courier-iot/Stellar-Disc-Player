@@ -213,6 +213,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenUplink: () -> Unit,
     onOpenSwap: () -> Unit,
+    onOpenRadio: () -> Unit = {},
     onOpenSearch: () -> Unit,
     onOpenGroup: (SongGroup) -> Unit,
     onUnderTheHood: () -> Unit,
@@ -376,6 +377,7 @@ fun HomeScreen(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    NeonChip("📻 RADIO", false, onOpenRadio)
                     NeonChip("⇣ UPLINK", false, onOpenUplink)
                     NeonChip("⇄ SWAP", false, onOpenSwap)
                     NeonChip("▤ FULL LIBRARY", false, onUnderTheHood)

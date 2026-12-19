@@ -3,6 +3,21 @@ package com.stellapp.disc.ui
 /** Shown once after each update. Keep the newest version first. */
 object WhatsNew {
     val notes: Map<String, String> = linkedMapOf(
+        "3.8.0" to """
+            ADDED
+            • 📻 Radio (Home → RADIO): one directory merged from Radio Browser, SomaFM and Icecast.
+              Search, pick a genre, or tap 📍 NEAR ME for stations from your country
+            • Favourites ★, recently played, and YOUR LINKS: paste a stream link or a .pls / .m3u
+              playlist link from a station's website
+            • While a station plays: ● ON AIR, the song it's playing right now, ☆ SAVE STATION, and
+              ⇣ FIND THIS SONG to look it up in Uplink
+            • Stations that keep failing hide themselves from the directory
+
+            CHANGED
+            • Lyrics scroll in one smooth, timed glide. The current line grows without changing
+              the layout, so the list no longer jumps or bounces
+            • Radio favourites and your links are included in backups
+        """.trimIndent(),
         "3.7.0" to """
             ADDED
             • Queue counter: during a random rotation the queue shows how many songs you've played and

@@ -98,6 +98,15 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
             .setWakeMode(C.WAKE_MODE_NETWORK) // network, so streams keep going with the screen off
+            // Radio: plain-http stations play through their own connection (see radio/RadioHttp.kt).
+            .setMediaSourceFactory(
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this).setDataSourceFactory(
+                    androidx.media3.datasource.DefaultDataSource.Factory(
+                        this,
+                        com.stellapp.disc.radio.StreamDataSource.Factory(AppInfo.USER_AGENT),
+                    )
+                )
+            )
             .build()
 
         val openApp = PendingIntent.getActivity(

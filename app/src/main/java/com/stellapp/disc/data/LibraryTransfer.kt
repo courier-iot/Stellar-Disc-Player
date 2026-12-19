@@ -36,6 +36,8 @@ class LibraryTransfer(
         val byId = allSongs().associateBy { it.id }
         val prefs = settings.toJson().put("fade", PlaybackExtras.fadeSeconds.value)
         prefs.put("library", buildExtras())
+        // Radio favourites and the stations you added (v3.8.0).
+        prefs.put("radio", com.stellapp.disc.radio.RadioStore.toJson())
         prefs.put("musicVideoFolders", org.json.JSONArray(MusicVideos.folders.value.toList()))
         // Your own backdrop photo travels with the backup.
         val photo = CustomBackdrop.file(ctx)
@@ -103,6 +105,7 @@ class LibraryTransfer(
                     it.optJSONArray("musicVideoFolders")?.let { arr ->
                         for (i in 0 until arr.length()) arr.optString(i).takeIf { f -> f.isNotBlank() }?.let { f -> MusicVideos.setFolder(ctx, f, true) }
                     }
+                    it.optJSONObject("radio")?.let { r -> com.stellapp.disc.radio.RadioStore.restore(r) }
                     it.optJSONArray("library")?.let { arr -> extrasNote = restoreExtras(arr) }
                 }
                 post("Restored ${lists.size} playlist(s) · matched $matched of $total tracks" + extrasNote)

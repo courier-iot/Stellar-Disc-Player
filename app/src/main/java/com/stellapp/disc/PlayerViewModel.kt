@@ -87,6 +87,8 @@ data class PlayerState(
     val subtitlesOn: Boolean = true,
     /** A random rotation is running (the queue refills itself as you listen). */
     val rotating: Boolean = false,
+    /** Radio: the song the station says is on right now ("Artist - Title"), if it says. */
+    val liveTitle: String? = null,
 )
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
@@ -201,10 +203,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var controller: MediaController? = null
     private var songById: Map<String, Song> = emptyMap()
     private val streams = HashMap<String, Song>()
+    /** Radio stations played this session, by station id. */
+    private val radioStations = HashMap<String, com.stellapp.disc.radio.RadioStation>()
     private var nextStreamId = -2_000_000L
     private var cachedQueue: List<QueueEntry> = emptyList()
 
     init {
+        com.stellapp.disc.radio.RadioStore.init(app)
         viewModelScope.launch {
             UplinkManager.finished.collect { batch ->
                 if (batch.queue) pendingQueueIds = pendingQueueIds + batch.songIds
@@ -237,7 +242,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
                     if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && player.playWhenReady) {
-                        player.currentMediaItem?.mediaId?.toLongOrNull()?.let { PlayStats.record(it) }
+                        // Streams and radio have made-up negative ids: they don't count as plays.
+                        player.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it >= 0 }?.let { PlayStats.record(it) }
+                    }
+                    if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && player.isPlaying) {
+                        currentRadioId()?.let { com.stellapp.disc.radio.RadioStore.worked(it) }
                     }
                     sync(
                         rebuildQueue = events.containsAny(
@@ -245,6 +254,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                             Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                         )
                     )
+                }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    // A station that keeps failing is hidden from the directory after a few tries.
+                    currentRadioId()?.let {
+                        com.stellapp.disc.radio.RadioStore.failed(it)
+                        post("This station isn't answering right now")
+                    }
                 }
             })
             sync(rebuildQueue = true)
@@ -617,6 +634,44 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ================= streams =================
 
+    // ================= radio =================
+
+    /** Tunes in to [st]. Live radio replaces the queue, like any stream. */
+    fun playRadio(st: com.stellapp.disc.radio.RadioStation) {
+        val id = nextStreamId--
+        val s = Song(
+            id = id,
+            uri = Uri.parse(st.url),
+            title = st.name,
+            artist = st.subtitle,
+            album = "Radio",
+            albumId = -1L,
+            durationMs = 0L,
+            track = 0,
+            dateAdded = 0L,
+            streamPage = st.homepage ?: st.url,
+            artUrl = st.favicon?.takeIf { it.startsWith("https://", true) },
+            streamMime = if (st.hls) androidx.media3.common.MimeTypes.APPLICATION_M3U8 else null,
+            radioId = st.id,
+        )
+        streams[id.toString()] = s
+        radioStations[st.id] = st
+        com.stellapp.disc.radio.RadioStore.played(st)
+        playList(listOf(s), 0)
+        viewModelScope.launch { com.stellapp.disc.radio.RadioDirectory.countPlay(st) }
+    }
+
+    private fun currentRadioId(): String? = controller?.currentMediaItem?.mediaId?.let { lookup(it) }?.radioId
+
+    /** The station that's on, if radio is playing. */
+    fun currentStation(): com.stellapp.disc.radio.RadioStation? = currentRadioId()?.let { radioStations[it] }
+
+    /** Opens Uplink with a search for the song the station is playing. */
+    fun findLiveSong() {
+        val title = _state.value.liveTitle ?: return
+        _sharedUrl.value = "ytsearch1:" + title.replace(Regex("\\s+"), " ").trim()
+    }
+
     fun playStream(info: StreamInfo) {
         val id = nextStreamId--
         val s = Song(
@@ -945,6 +1000,17 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (rebuildQueue) cachedQueue = buildQueue(c)
         val current = c.currentMediaItem?.let { lookup(it.mediaId) ?: it.toSong() }
         val size = c.videoSize
+        // Radio stations send the current song in their stream (ICY); Media3 puts it in the metadata.
+        val liveTitle = if (current?.isRadio == true) {
+            val m = c.mediaMetadata
+            val t = m.title?.toString()?.trim().orEmpty()
+            val a = m.artist?.toString()?.trim().orEmpty()
+            when {
+                t.isEmpty() || t == current.title -> null
+                a.isNotEmpty() && a != current.artist -> "$a - $t"
+                else -> t
+            }
+        } else null
         _state.value = PlayerState(
             current = current,
             isPlaying = c.isPlaying,
@@ -961,6 +1027,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             hasSubtitles = c.currentTracks.containsType(C.TRACK_TYPE_TEXT),
             subtitlesOn = C.TRACK_TYPE_TEXT !in c.trackSelectionParameters.disabledTrackTypes,
             rotating = Rotation.active,
+            liveTitle = liveTitle,
         )
     }
 

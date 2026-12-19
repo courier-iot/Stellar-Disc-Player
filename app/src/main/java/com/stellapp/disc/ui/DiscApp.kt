@@ -119,6 +119,7 @@ fun DiscApp(vm: PlayerViewModel, inPip: Boolean, onEnterPip: () -> Unit) {
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     var showVideo by rememberSaveable { mutableStateOf(false) }
     var showUplink by rememberSaveable { mutableStateOf(false) }
+    var showRadio by rememberSaveable { mutableStateOf(false) }
     var showCredits by rememberSaveable { mutableStateOf(false) }
     var showStats by rememberSaveable { mutableStateOf(false) }
     var showTips by rememberSaveable { mutableStateOf(false) }
@@ -160,7 +161,7 @@ fun DiscApp(vm: PlayerViewModel, inPip: Boolean, onEnterPip: () -> Unit) {
     // Only the screen on top animates: anything fully covered stops drawing, which saves battery.
     val animate = animateSetting && !inPip
     val playerUp = showPlayer && state.current != null
-    val toolUp = showUplink || showSwap || showShare || showSettings || showYtSignIn || showEq || showCredits || showStats || showTips || showMove
+    val toolUp = showRadio || showUplink || showSwap || showShare || showSettings || showYtSignIn || showEq || showCredits || showStats || showTips || showMove
     val homeAnimate = animate && !(playerUp || showSearch || showGroup || toolUp || showVideo)
     val audioOnly by vm.audioOnly.collectAsStateWithLifecycle()
     // With "audio only" on, videos open in Now Playing instead of fullscreen.
@@ -197,6 +198,8 @@ fun DiscApp(vm: PlayerViewModel, inPip: Boolean, onEnterPip: () -> Unit) {
     LaunchedEffect(shared) {
         if (shared != null) {
             showCredits = false
+            // "Find this song" from radio: step out of the player so Uplink is in front.
+            showPlayer = false
             showUplink = true
         }
     }
@@ -263,6 +266,7 @@ fun DiscApp(vm: PlayerViewModel, inPip: Boolean, onEnterPip: () -> Unit) {
                     onOpenSettings = { showSettings = true },
                     onOpenUplink = { showUplink = true },
                     onOpenSwap = { showSwap = true },
+                    onOpenRadio = { showRadio = true },
                     onOpenSearch = { showSearch = true },
                     onOpenGroup = openGroup,
                     onUnderTheHood = { vm.setModernHome(false) },
@@ -423,6 +427,15 @@ fun DiscApp(vm: PlayerViewModel, inPip: Boolean, onEnterPip: () -> Unit) {
 
         Overlay(showTips) {
             TipsScreen(animate = animate && !showVideo, onClose = { showTips = false })
+        }
+
+        Overlay(showRadio && granted) {
+            RadioScreen(
+                vm = vm,
+                animate = animate && !showVideo && !playerUp,
+                onClose = { showRadio = false },
+                onOpenPlayer = { showPlayer = true },
+            )
         }
 
         Overlay(showCredits) {

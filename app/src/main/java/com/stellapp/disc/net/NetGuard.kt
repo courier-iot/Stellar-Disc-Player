@@ -8,7 +8,7 @@ import java.net.URL
  * The app's own web look-ups (lyrics and the update check) may only talk to these sites, over
  * HTTPS. Redirects are followed by hand so every hop is checked too.
  *
- * Downloads (yt-dlp) and streams are not covered: they go to whatever site you asked for.
+ * Downloads (yt-dlp), radio streams and station logos are not covered: they go to whatever site you asked for.
  * Swap and moves use their own encrypted connection on your local network.
  */
 object NetGuard {
@@ -16,7 +16,15 @@ object NetGuard {
         "lrclib.net",
         "api.lyrics.ovh",
         "api.github.com",
+        // Radio directories (v3.8.0)
+        "all.api.radio-browser.info",
+        "somafm.com",
+        "api.somafm.com",
+        "dir.xiph.org",
     )
+
+    /** Radio Browser's own servers: "de1.api.radio-browser.info" and so on (one plain label in front). */
+    private val radioBrowserServer = Regex("^[a-z0-9-]{1,30}\\.api\\.radio-browser\\.info$")
 
     private const val MAX_REDIRECTS = 4
 
@@ -31,7 +39,7 @@ object NetGuard {
         if (uri.userInfo != null) return false
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
         if (uri.port != -1 && uri.port != 443) return false
-        return host in ALLOWED_HOSTS
+        return host in ALLOWED_HOSTS || radioBrowserServer.matches(host)
     }
 
     /**

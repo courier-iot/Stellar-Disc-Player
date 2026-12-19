@@ -7,7 +7,8 @@
 ### A music player from deep space.
 
 Your songs, videos and playlists in one neon cockpit, or on a hand-inked manga page.<br>
-It learns what you like, downloads with one tap and shares with friends over Wi-Fi. No ads. No account. No Google.
+It learns what you like, tunes in to radio from around the world, downloads with one tap and shares with friends over Wi-Fi.<br>
+No ads. No account. No Google.
 
 [![Latest release](https://img.shields.io/github/v/release/courier-iot/Stellar-Disc-Player?label=release&color=7c5cff)](https://github.com/courier-iot/Stellar-Disc-Player/releases/latest)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84)
@@ -62,6 +63,10 @@ in *Settings → Gestures & tips*.
 </td>
 <td width="50%" valign="top">
 
+**📻 Radio from everywhere**
+One directory built from Radio Browser, SomaFM and Icecast: search, pick a genre or tap *Near me*. Save favourites,
+add any station's own link, and see the song that's on. Like it? *Find this song* sends it to Uplink.
+
 **⬇️ Uplink: download with one tap**
 Share a link from 1,000+ sites, pick *Music* or *Video* and *Best*, *Balanced* or *Data saver*. If something fails,
 it tells you why in plain words. Power users get *Manual control*.
@@ -90,6 +95,7 @@ red, blue or black ink, on white or charcoal paper.
 
 | | |
 |---|---|
+| **Radio** | Radio Browser · SomaFM · Icecast directory · any stream, `.pls` or `.m3u` link |
 | **Controls** | Lock screen and notification (with ♥ and shuffle) · headphone and Bluetooth buttons · Bluetooth auto-play |
 | **Home screen** | A resizable now-playing widget |
 | **Voice** | "Play Bohemian Rhapsody", "play my Gym playlist" from Stella ([StellAI](https://github.com/courier-iot/StellAI)) and other assistants |
@@ -101,6 +107,9 @@ red, blue or black ink, on white or charcoal paper.
 - **Nothing to sign up for.** No account, no analytics, no ads, no Google services.
 - **Only the sites it needs.** Lyric look-ups and the update check may only reach lrclib.net, lyrics.ovh and
   GitHub, over HTTPS. Plain-http traffic is switched off, and only your phone's built-in certificates are trusted.
+- **Radio connects only where you tune.** The directories are fetched over HTTPS. A station's stream (and its
+  logo, over HTTPS) comes from the station you picked; plain-http stations play over their own connection, which is
+  the one exception to the http lockdown.
 - **Swap needs your OK.** Transfers are end-to-end encrypted with a key that travels only inside the QR code. Each
   phone that scans it shows a pairing code, and nothing is sent until you tap Allow. Wrong codes get locked out, and
   sharing switches itself off when idle.
@@ -139,7 +148,8 @@ The app checks for updates once a day and tells you when one is ready.
    │  Playback service (Media3): queue · ∞ rotation · FX rack · sleep · widget    │
    │      ├── Taste engine: plays, skips, finishes ──► mixes and hero picks       │
    │      ├── Uplink: yt-dlp + FFmpeg ──► Music/ and Movies/Stellar Disc          │
-   │      └── Lyrics: file tags · .lrc · lrclib.net · lyrics.ovh                  │
+   │      ├── Lyrics: file tags · .lrc · lrclib.net · lyrics.ovh                  │
+   │      └── Radio: Radio Browser · SomaFM · Icecast ──► live + now playing      │
    └──────────────────────────────────────────────────────────────────────────────┘
                                               │
               📡 Swap / Move ◄── QR code + pairing code + Allow ──► 📱 another phone
@@ -168,6 +178,7 @@ app/src/main/java/com/stellapp/disc/
   playback/   service hooks, ∞ rotation, FX, queue store        swap/     Swap server and client, pairing, crypto
   ui/         Compose screens and both themes                   uplink/   yt-dlp engine, downloads, cookie vault
   data/       library, playlists, stats, taste, backups         lyrics/   lrclib.net, lyrics.ovh, LRC parsing
+  radio/      directory merge, your links, .pls/.m3u, live stream connection
   net/        NetGuard: the app's own allowed web addresses
 app/src/test/ unit tests (rotation, matching, Swap, pairing, network guard, errors…)
 store/        icon, screenshots and listing.json for the Stellar app store

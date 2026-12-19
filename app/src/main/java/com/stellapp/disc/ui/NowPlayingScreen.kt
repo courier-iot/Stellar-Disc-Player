@@ -229,7 +229,11 @@ fun NowPlayingScreen(
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (song?.isStream == true) "STREAMING" else "NOW PLAYING",
+                        when {
+                            song?.isRadio == true -> "● ON AIR"
+                            song?.isStream == true -> "STREAMING"
+                            else -> "NOW PLAYING"
+                        },
                         color = primary,
                         fontFamily = Mono,
                         fontSize = 12.sp,
@@ -382,7 +386,7 @@ fun NowPlayingScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
-                        song != null && showLyrics -> LyricsPanel(
+                        song != null && showLyrics && !song.isRadio -> LyricsPanel(
                             vm, song, s.positionMs,
                             Modifier.fillMaxWidth().then(if (wide) Modifier.fillMaxHeight(0.92f) else Modifier.aspectRatio(0.9f)),
                         )
@@ -439,7 +443,11 @@ fun NowPlayingScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                song?.let { "${it.artist}  //  ${it.album}" } ?: "",
+                when {
+                    song?.isRadio == true && s.liveTitle != null -> "♪ ${s.liveTitle}"
+                    song?.isRadio == true -> song.artist
+                    else -> song?.let { "${it.artist}  //  ${it.album}" } ?: ""
+                },
                 color = secondary,
                 fontFamily = Mono,
                 fontSize = 13.sp,
@@ -457,20 +465,35 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Clear view only affects the disc, so it steps aside while lyrics are open.
-                if (!showLyrics) NeonChip(if (clearView) "◑ CLEAR VIEW" else "◐ CLEAR VIEW", clearView) { vm.setClearView(!clearView) }
-                NeonChip("LYRICS", showLyrics) { showLyrics = !showLyrics }
+                val radio = song?.isRadio == true
+                val lyricsUp = showLyrics && !radio
+                if (!lyricsUp) NeonChip(if (clearView) "◑ CLEAR VIEW" else "◐ CLEAR VIEW", clearView) { vm.setClearView(!clearView) }
+                if (radio) {
+                    val station = remember(song?.radioId) { vm.currentStation() }
+                    val favs by com.stellapp.disc.radio.RadioStore.favourites.collectAsStateWithLifecycle()
+                    if (station != null) {
+                        val saved = favs.any { it.id == station.id }
+                        NeonChip(if (saved) "★ SAVED" else "☆ SAVE STATION", saved) { com.stellapp.disc.radio.RadioStore.toggleFavourite(station) }
+                    }
+                    if (s.liveTitle != null) NeonChip("⇣ FIND THIS SONG", false) { vm.findLiveSong() }
+                } else {
+                    NeonChip("LYRICS", showLyrics) { showLyrics = !showLyrics }
+                }
                 NeonChip(sleepLabel, sleepAt != null || sleepEnd) { sheet = NpSheet.SLEEP }
-                NeonChip("${s.speed}×", s.speed != 1f) { sheet = NpSheet.SPEED }
+                if (!radio) NeonChip("${s.speed}×", s.speed != 1f) { sheet = NpSheet.SPEED }
                 if (song?.isVideo == true) NeonChip("♪ AUDIO ONLY", audioOnly) { vm.setAudioOnly(!audioOnly) }
                 if (song?.isVideo == true && !audioOnly) NeonChip("⤢ FULLSCREEN", false, onOpenVideo)
-                if (song?.isStream == true) NeonChip("⇣ SAVE", false) { vm.saveStream(song) }
+                if (song?.isStream == true && !radio) NeonChip("⇣ SAVE", false) { vm.saveStream(song) }
             }
 
             Spacer(Modifier.height(12.dp))
             Visualizer(s.isPlaying, Modifier.fillMaxWidth().height(34.dp))
             Spacer(Modifier.height(6.dp))
 
-            // Seek bar
+            // Seek bar (or, for live radio, a LIVE strip: there's nothing to seek)
+            if (song?.isRadio == true) {
+                LiveStrip(s.isPlaying, primary)
+            } else {
             var dragging by remember { mutableStateOf<Float?>(null) }
             val frac = if (s.durationMs > 0) (s.positionMs.toFloat() / s.durationMs).coerceIn(0f, 1f) else 0f
             val shown = dragging ?: frac
@@ -491,6 +514,7 @@ fun NowPlayingScreen(
                 Text(formatTime((shown * s.durationMs).toLong()), color = TextLo, fontFamily = Mono, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
                 Text(formatTime(s.durationMs), color = TextLo, fontFamily = Mono, fontSize = 12.sp)
+            }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -950,5 +974,31 @@ private fun RotationMeter(s: PlayerState) {
             color = TextLo,
             fontSize = 11.sp,
         )
+    }
+}
+
+/** Live radio in place of the seek bar: a pulsing dot and a full, glowing line. */
+@Composable
+private fun LiveStrip(playing: Boolean, primary: Color) {
+    val pulse = rememberInfiniteTransition(label = "live")
+    val a by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "liveDot")
+    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(primary.copy(alpha = if (playing) 0.55f else 0.18f))
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(DangerRed.copy(alpha = if (playing) a else 0.4f))
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(if (playing) "LIVE" else "LIVE · PAUSED", color = TextLo, fontFamily = Mono, fontSize = 12.sp, letterSpacing = 3.sp)
+        }
     }
 }

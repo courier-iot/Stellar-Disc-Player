@@ -4,7 +4,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.FlowRow
@@ -156,15 +160,39 @@ private fun SyncedLyrics(lines: List<com.stellapp.disc.lyrics.LyricLine>, positi
     val primary = MaterialTheme.colorScheme.primary
     val current = lines.indexOfLast { it.timeMs <= positionMs + 300 }.coerceAtLeast(0)
     val listState = rememberLazyListState()
-    LaunchedEffect(current) {
-        // Keep the line being sung about a third of the way down the card.
-        val third = listState.layoutInfo.viewportSize.height / 3
-        listState.animateScrollToItem(current, scrollOffset = -third)
+    var userScrolledAt by remember { mutableStateOf(0L) }
+
+    // A finger on the list pauses the auto-scroll for a few seconds.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { moving ->
+            if (moving && !autoScrolling) userScrolledAt = System.currentTimeMillis()
+        }
     }
+
+    LaunchedEffect(current) {
+        if (System.currentTimeMillis() - userScrolledAt < 3_000) return@LaunchedEffect
+        val info = listState.layoutInfo
+        val viewport = info.viewportEndOffset - info.viewportStartOffset
+        val item = info.visibleItemsInfo.firstOrNull { it.index == current }
+        autoScrolling = true
+        try {
+            if (item == null) {
+                // A seek far away: jump straight there.
+                listState.scrollToItem(current, scrollOffset = -(viewport / 3))
+            } else {
+                // One smooth, even glide that puts the line about a third of the way down.
+                val target = item.offset + item.size / 2 - viewport / 3
+                if (kotlin.math.abs(target) > 1) listState.animateScrollBy(target.toFloat(), tween(650, easing = FastOutSlowInEasing))
+            }
+        } finally {
+            autoScrolling = false
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 24.dp, horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 120.dp, horizontal = 16.dp),
     ) {
         itemsIndexed(lines) { i, line ->
             val active = i == current
@@ -177,30 +205,39 @@ private fun SyncedLyrics(lines: List<com.stellapp.disc.lyrics.LyricLine>, positi
                     i < current -> TextLo.copy(alpha = 0.6f * fade)
                     else -> TextHi.copy(alpha = 0.85f * fade)
                 },
-                tween(300),
+                tween(400),
                 label = "lyricColor",
             )
-            val size by animateFloatAsState(if (active) 21f else 16f, tween(300), label = "lyricSize")
+            // The current line grows by scaling, not by font size or weight, so no line ever changes
+            // height and the list never jumps while it scrolls.
+            val scale by animateFloatAsState(if (active) 1.14f else 1f, tween(400, easing = FastOutSlowInEasing), label = "lyricScale")
+            val glow by animateFloatAsState(if (active) 0.12f else 0f, tween(400), label = "lyricGlow")
             Text(
                 line.text.ifBlank { "♪" },
                 color = color,
-                fontSize = size.sp,
-                lineHeight = (size * 1.3f).sp,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                fontSize = 17.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) primary.copy(alpha = 0.12f) else Color.Transparent)
+                    .background(primary.copy(alpha = glow))
                     .clickable { onSeek(line.timeMs) }
-                    .padding(vertical = 6.dp, horizontal = 8.dp),
+                    .padding(vertical = 8.dp, horizontal = 28.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
             )
         }
     }
 }
 
-/** A multi-line text box in a dialog. */
+/** True while the lyrics list is scrolling itself (so it isn't mistaken for your finger). */
+private var autoScrolling = false
+
 @Composable
 fun TextEntryDialog(title: String, hint: String, initial: String = "", onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }

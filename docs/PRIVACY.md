@@ -16,10 +16,16 @@ sign-in. None of it goes to Android's cloud backup. A backup is a file you creat
 | Update check (once a day) | api.github.com | Nothing but the request for the latest release |
 | Uplink downloads and streams | The site you shared or typed | What that site needs to send the file; your YouTube sign-in only to YouTube |
 | yt-dlp engine updates (when you tap *Update yt-dlp*) | github.com | Nothing |
+| Radio directory (when you open Radio) | Radio Browser's servers, somafm.com, and dir.xiph.org if you pick Icecast | Your search words, genre and, with *Near me*, your phone's country code |
+| Playing a radio station | That station's stream server | A normal stream request; Radio Browser stations are also counted at Radio Browser, as its rules ask |
+| Station logos | The station's own website, https only | A normal image request |
+| Adding your own station | The link you pasted | A normal request for that playlist or stream |
 | Swap and moving phones | The other phone, on your own Wi-Fi or hotspot | The tracks and data you chose, end-to-end encrypted |
 
-The lyrics and update look-ups go through a guard that only lets them reach those exact sites, over HTTPS. The whole
-app refuses plain-http connections and trusts only the certificates built into your phone.
+The lyrics, update and radio-directory look-ups go through a guard that only lets them reach those exact sites, over
+HTTPS. The whole app refuses plain-http connections and trusts only the certificates built into your phone. The one
+exception is a radio station that only streams over plain http: its audio plays over its own connection, and nothing
+else is sent with it.
 
 ## Swap and moving phones
 
